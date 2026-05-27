@@ -13,8 +13,8 @@ public class RotarySwitch(int number, string name) : IDeviceFunction
     [JsonPropertyName("enabled")] public bool Enabled { get; set; }
     [JsonPropertyName("invert")] public bool Invert { get; set; }
     [JsonPropertyName("fOffset")] public double Offset { get; set; }
-    [JsonPropertyName("fStep")] public double Step { get; set; }
-    [JsonPropertyName("fMaxPos")] public double MaxPos { get; set; }
+    [JsonPropertyName("fStep")] public double Step { get; set; } = 100.0;
+    [JsonPropertyName("fMaxPos")] public double MaxPos { get; set; } = 10.0;
     
     [JsonIgnore][Plotable(displayName:"Pos")] public int Pos { get; set; }
     

@@ -22,6 +22,7 @@ public class PdmDevice : IDeviceConfigurable
     [JsonIgnore] protected int MinBuildVersion { get; private set; } = 1;
 
     [JsonIgnore] protected int NumDigitalInputs { get; private set; } = 2;
+    [JsonIgnore] protected int NumAnalogInputs { get; private set; } = 0;
     [JsonIgnore] protected int NumOutputs { get; private set; } = 8;
     [JsonIgnore] protected int NumCanInputs { get; private set; } = 32;
     [JsonIgnore] protected int NumCanOutputs { get; private set; } = 32;
@@ -69,6 +70,7 @@ public class PdmDevice : IDeviceConfigurable
     [JsonIgnore] public TimeSpan CyclicPause { get; } = TimeSpan.FromMilliseconds(0);
     
     [JsonPropertyName("inputs")] public List<DigitalInput> Inputs { get; init; } = [];
+    [JsonPropertyName("analogInputs")] public List<AnalogInput> AnalogInputs { get; init; } = [];
     [JsonPropertyName("outputs")] public List<Output> Outputs { get; init; } = [];
     [JsonPropertyName("canInputs")] public List<CanInput> CanInputs { get; init; } = [];
     [JsonPropertyName("canOutputs")] public List<CanOutput> CanOutputs { get; init; } = [];
@@ -125,6 +127,7 @@ public class PdmDevice : IDeviceConfigurable
         BaseId = id;
         Guid = Guid.NewGuid();
         NumDigitalInputs = definition.NumDigitalInputs;
+        NumAnalogInputs = definition.NumAnalogInputs;
         NumOutputs = definition.NumOutputs;
         NumCanInputs = definition.NumCanInputs;
         NumCanOutputs = definition.NumCanOutputs;
@@ -146,6 +149,7 @@ public class PdmDevice : IDeviceConfigurable
         MinMinorVersion = definition.MinMinorVersion;
         MinBuildVersion = definition.MinBuildVersion;
         NumDigitalInputs = Inputs.Count;
+        NumAnalogInputs = AnalogInputs.Count;
         NumOutputs = Outputs.Count;
         NumCanInputs = CanInputs.Count;
         NumCanOutputs = CanOutputs.Count;
@@ -163,6 +167,9 @@ public class PdmDevice : IDeviceConfigurable
     {
         for (var i = 0; i < NumDigitalInputs; i++)
             Inputs.Add(new DigitalInput(i + 1, "digitalInput" + (i + 1)));
+
+        for (var i = 0; i < NumAnalogInputs; i++)
+            AnalogInputs.Add(new AnalogInput(i + 1, "analogInput" + (i + 1)));
 
         for (var i = 0; i < NumOutputs; i++)
             Outputs.Add(new Output(i + 1, "output" + (i + 1)));
@@ -336,9 +343,25 @@ public class PdmDevice : IDeviceConfigurable
         }
         cyclicIndex++;
 
-        // Messages 7-22: CAN input values (2 per message)
-        for (var msg = cyclicIndex; msg <= 22; msg++)
+        // Messages 7-22: CAN input values (2 per message, offsets CyclicRxOffset+7 to CyclicRxOffset+22)
+        // Note: TxMsg15 (offset CyclicRxOffset+15) is reserved for analog input millivolts when NumAnalogInputs > 0
+        var analogSlot = CyclicRxOffset + 15;
+        for (var msg = cyclicIndex; msg <= CyclicRxOffset + 22; msg++)
         {
+            if (NumAnalogInputs > 0 && msg == analogSlot)
+            {
+                // TxMsg15 (offset 17): analog input millivolts
+                StatusSigs[msg] = [];
+                for (var i = 0; i < NumAnalogInputs; i++)
+                {
+                    var num = i;
+                    StatusSigs[msg].Add((
+                        new DbcSignal { Name = $"AnalogInput{num + 1}.Millivolts", StartBit = num * 16, Length = 16, Factor = 1.0, Unit = "mV" },
+                        val => AnalogInputs[num].Millivolts = val
+                    ));
+                }
+                continue;
+            }
             StatusSigs[msg] = [];
             for (var i = 0; i < 2; i++)
             {
@@ -353,7 +376,8 @@ public class PdmDevice : IDeviceConfigurable
             }
         }
 
-        cyclicIndex++;
+        // TxMsg23 is at offset CyclicRxOffset+23; set cyclicIndex accordingly
+        cyclicIndex = CyclicRxOffset + 23;
 
         // Message 23: Output duty cycles
         StatusSigs[cyclicIndex] = [];
@@ -430,6 +454,46 @@ public class PdmDevice : IDeviceConfigurable
                     GetName  = () => Inputs[num].Name,
                     PropertyName = "State",
                     DataType = "bool",
+                    VariableIndex = index++,
+                    SingleVariable = false
+                });
+            }
+        }
+        
+        if (NumAnalogInputs > 0)
+        {
+            for (var i = 0; i < NumAnalogInputs; i++)
+            {
+                var num = i;
+                VarMap.Add(new DeviceVariable
+                {
+                    GetName = () => AnalogInputs[num].Name,
+                    PropertyName = "Value",
+                    DataType = "float",
+                    VariableIndex = index++,
+                    SingleVariable = false
+                });
+                VarMap.Add(new DeviceVariable
+                {
+                    GetName = () => AnalogInputs[num].Name,
+                    PropertyName = "Millivolts",
+                    DataType = "float",
+                    VariableIndex = index++,
+                    SingleVariable = false
+                });
+                VarMap.Add(new DeviceVariable
+                {
+                    GetName = () => AnalogInputs[num].Name,
+                    PropertyName = "RotaryPosition",
+                    DataType = "float",
+                    VariableIndex = index++,
+                    SingleVariable = false
+                });
+                VarMap.Add(new DeviceVariable
+                {
+                    GetName = () => AnalogInputs[num].Name,
+                    PropertyName = "SwitchState",
+                    DataType = "float",
                     VariableIndex = index++,
                     SingleVariable = false
                 });
@@ -710,6 +774,7 @@ public class PdmDevice : IDeviceConfigurable
         
         foreach (var output in Outputs) allParams.AddRange(output.Params);
         foreach (var input in Inputs) allParams.AddRange(input.Params);
+        foreach (var analogInput in AnalogInputs) allParams.AddRange(analogInput.Params);
         foreach (var canInput in CanInputs) allParams.AddRange(canInput.Params);
         foreach (var virtualInput in VirtualInputs) allParams.AddRange(virtualInput.Params);
         foreach (var condition in Conditions) allParams.AddRange(condition.Params);

@@ -5,6 +5,7 @@ public record PdmDeviceDefinition(
     string TypeName,
     string Icon,
     int NumDigitalInputs,
+    int NumAnalogInputs,
     int NumOutputs,
     int NumCanInputs,
     int NumCanOutputs,

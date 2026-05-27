@@ -2,6 +2,7 @@
 @using domain.Devices.dingoPdm
 @using web.Components.Devices.dingoPdm.Functions
 @using web.Components.Devices.Functions
+@using web.Components.Devices.CANBoard.Functions
 @using domain.Enums
 @using web.Services
 @inject UserPreferencesManager UserPrefs
@@ -79,6 +80,18 @@
                 <DigitalInputsGrid Inputs="Device.Inputs"/>
             }
         </MudExpansionPanel>
+
+        @* Analog Inputs *@
+        @if (Device.AnalogInputs.Count > 0)
+        {
+            <MudExpansionPanel Text="@($"Analog Inputs ({Device.AnalogInputs.Count})")"
+                               ExpandedChanged="@((bool expanded) => _analogInputsExpanded = expanded)">
+                @if (_analogInputsExpanded)
+                {
+                    <AnalogInputsGrid Inputs="Device.AnalogInputs"/>
+                }
+            </MudExpansionPanel>
+        }
 
         @* CAN Inputs *@
         <MudExpansionPanel Text="@($"CAN Inputs ({Device.CanInputs.Count})")"
@@ -163,6 +176,7 @@
 
     // Expansion panel state tracking for lazy loading
     private bool _inputsExpanded;
+    private bool _analogInputsExpanded;
     private bool _outputsExpanded;
     private bool _outputsPwmExpanded;
     private bool _canInputsExpanded;

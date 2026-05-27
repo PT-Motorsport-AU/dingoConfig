@@ -174,7 +174,7 @@ public class Output : IDeviceFunction
             new DeviceParameter
             {
                 ParentName = Name, Name = $"output[{Number}].dutyCycleDenominator", Index = BaseIndex + (Number - 1), SubIndex = subIndex++,
-                GetValue = () => DutyCycleDenominator, SetValue = val => DutyCycleDenominator = (int)val,
+                GetValue = () => Math.Max(1, DutyCycleDenominator), SetValue = val => DutyCycleDenominator = (int)val,
                 ValueType = DutyCycleDenominator.GetType(),
                 DefaultValue = 100
             },
